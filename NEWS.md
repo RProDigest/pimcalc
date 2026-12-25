@@ -1,3 +1,15 @@
+# pimcalc 2.1.0
+
+* New: other receive bands at the same site, such as another operator's uplink or a GNSS
+  timing receiver. Products that land in them are flagged in amber in the chart, in their own
+  table column and value box, and in the CSV (`in_other`, `other_band`).
+* `parse_bands()` accepts a name in front of a band (`GNSS L1: 1559-1610`) and returns a
+  `name` column; `pim_hits()` and `pim_plot()` take an optional `other` argument.
+* New `gnss_bands()` with the 1559-1610 and 1164-1215 MHz RNSS bands and the GPS L1 and L5
+  segments, offered as presets in the app.
+* The app explains why the site's own uplink is the main receiver to protect and when other
+  receivers matter.
+
 # pimcalc 2.0.1
 
 - The web version now saves the CSV export reliably. Some browsers sent the download

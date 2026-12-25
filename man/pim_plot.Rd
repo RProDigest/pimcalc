@@ -4,7 +4,7 @@
 \alias{pim_plot}
 \title{Spectrum view of carriers, PIM products and receive bands}
 \usage{
-pim_plot(products, carriers, bandwidth, bands)
+pim_plot(products, carriers, bandwidth, bands, other = NULL)
 }
 \arguments{
 \item{products}{A data frame from \code{\link[=pim_hits]{pim_hits()}}.}
@@ -13,7 +13,10 @@ pim_plot(products, carriers, bandwidth, bands)
 
 \item{bandwidth}{Carrier bandwidths in MHz (one value or one per carrier).}
 
-\item{bands}{A data frame from \code{\link[=parse_bands]{parse_bands()}}.}
+\item{bands}{A data frame from \code{\link[=parse_bands]{parse_bands()}}: the own receive bands.}
+
+\item{other}{Optional data frame from \code{\link[=parse_bands]{parse_bands()}}: other receive bands
+at the site.}
 }
 \value{
 A plotly htmlwidget.
@@ -21,8 +24,9 @@ A plotly htmlwidget.
 \description{
 Draws each carrier and each product on its own lane (carriers at the
 bottom, then one lane per order), as a bar as wide as the signal, with
-the receive bands shaded behind. Products that overlap a receive band
-are drawn in red. The lanes show order, not power: actual PIM levels
+the receive bands shaded behind. Products that overlap the site's own
+receive band are drawn in red, and products that overlap another receive
+band at the site are drawn in amber. The lanes show order, not power: actual PIM levels
 depend on the hardware and usually fall as the order rises.
 }
 \examples{

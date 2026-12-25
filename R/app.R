@@ -14,8 +14,38 @@ pimcalc_defaults <- list(
   bandwidth = "5",
   orders = c("3", "5", "7"),
   family = "near",
-  bands = "880-915"
+  bands = "880-915",
+  other_bands = ""
 )
+
+# Choices for the other receive bands: GNSS bands and the uplinks of common FDD bands.
+other_band_choices <- function() {
+  g <- gnss_bands()
+  f <- fdd_bands()
+  list(
+    GNSS = stats::setNames(paste0("gnss:", seq_len(nrow(g))),
+                           paste0(g$name, ": ", g$band)),
+    `Another band's uplink` = stats::setNames(
+      paste0("fdd:", f$band),
+      paste0("Band ", f$band, " (", f$name, ") uplink: ", f$ul_low, "-", f$ul_high)
+    )
+  )
+}
+
+other_band_text <- function(keys) {
+  g <- gnss_bands()
+  f <- fdd_bands()
+  vapply(keys, function(k) {
+    id <- sub("^[a-z]+:", "", k)
+    if (startsWith(k, "gnss:")) {
+      i <- as.integer(id)
+      paste0(g$name[i], ": ", g$band[i])
+    } else {
+      i <- match(as.numeric(id), f$band)
+      paste0("Band ", f$band[i], " uplink: ", f$ul_low[i], "-", f$ul_high[i])
+    }
+  }, character(1), USE.NAMES = FALSE)
+}
 
 #' @rdname run_app
 #' @export
@@ -45,10 +75,18 @@ pimcalc_ui <- function() {
                     "All sums and differences" = "all"),
         selected = pimcalc_defaults$family
       ),
-      shiny::textAreaInput("bands", "Receive (uplink) bands to check (MHz)",
+      shiny::textAreaInput("bands", "Own receive (uplink) bands (MHz)",
                            pimcalc_defaults$bands, rows = 2),
       shiny::selectizeInput("preset", "Add the uplink of a band", choices = band_choices,
                             multiple = TRUE, options = list(placeholder = "Pick bands")),
+      shiny::textAreaInput("other_bands", "Other receive bands at this site (MHz)",
+                           pimcalc_defaults$other_bands, rows = 2,
+                           placeholder = "GNSS L1/E1/B1/G1: 1559-1610"),
+      shiny::helpText("Optional: receivers of other systems on the same site, such as another",
+                      "operator's uplink or a GNSS timing receiver. Name each one, for example",
+                      "Operator B: 890-900."),
+      shiny::selectizeInput("other_preset", "Add another receiver", choices = other_band_choices(),
+                            multiple = TRUE, options = list(placeholder = "Pick GNSS or a band")),
       shiny::div(
         class = "d-flex gap-2",
         shiny::downloadButton("export", "Export CSV", class = "btn-primary btn-sm"),
@@ -61,8 +99,10 @@ pimcalc_ui <- function() {
       fill = FALSE,
       bslib::value_box(title = "Products listed", value = shiny::textOutput("n_products"),
                        theme = "primary"),
-      bslib::value_box(title = "In a receive band", value = shiny::textOutput("n_hits"),
+      bslib::value_box(title = "In own uplink", value = shiny::textOutput("n_hits"),
                        theme = "danger"),
+      bslib::value_box(title = "In other receive bands", value = shiny::textOutput("n_other"),
+                       theme = "warning"),
       bslib::value_box(title = "Lowest order in a receive band",
                        value = shiny::textOutput("lowest_hit"), theme = "secondary")
     ),
@@ -71,7 +111,8 @@ pimcalc_ui <- function() {
       bslib::card_header("Spectrum"),
       plotly::plotlyOutput("plot", height = "380px"),
       bslib::card_footer(shiny::helpText(
-        "Each lane is one order. Bar width is the spread of the product; red bars overlap a receive band.",
+        "Each lane is one order. Bar width is the spread of the product. Red bars overlap the site's own uplink;",
+        "amber bars overlap another receive band at the site.",
         "Lanes show order, not power: real PIM levels depend on the hardware and usually fall as the order rises."
       ))
     ),
@@ -118,6 +159,24 @@ pimcalc_ui <- function() {
         "about 15 MHz wide, and the calculator checks the whole width against the receive bands,",
         "not only the centre."
       ),
+      shiny::p(
+        shiny::strong("Which receivers to check."),
+        "PIM products come from the site's own downlink carriers and are very weak, often more",
+        "than 100 dB below the carriers that made them. A product that lands in a downlink band",
+        "sits far below the strong downlink signal already there, so phones barely notice it.",
+        "The base station receiver is different: it listens for faint signals from phones in the",
+        "uplink band, so a product landing there raises its noise floor and costs uplink coverage",
+        "and throughput. That is why the site's own uplink is the main thing to check. A TDD site",
+        "sends and receives at different moments, so its own PIM does not land while it listens."
+      ),
+      shiny::p(
+        "Other receivers on the same site can be hit in the same way: another operator's uplink",
+        "on a shared site, or a GNSS receiver used for timing. Add them under",
+        shiny::strong("Other receive bands at this site"),
+        "and the calculator flags products that land in them, in amber. The GNSS presets are the",
+        "two satellite navigation bands, 1559-1610 MHz (GPS L1, Galileo E1, BeiDou B1, GLONASS G1)",
+        "and 1164-1215 MHz (GPS L5, Galileo E5, BeiDou B2), and the GPS L1 and L5 signals inside them."
+      ),
       bslib::card_footer(shiny::HTML(
         "Built by Mubanga Nsofu. <a href='https://mubangansofu.com' target='_blank'>mubangansofu.com</a>",
         " &middot; <a href='https://github.com/RProDigest/pimcalc' target='_blank'>Code and bug reports</a>",
@@ -139,6 +198,14 @@ pimcalc_server <- function(input, output, session) {
                                value = paste(unique(c(current, add)), collapse = "; "))
   }, ignoreNULL = TRUE)
 
+  shiny::observeEvent(input$other_preset, {
+    current <- trimws(unlist(strsplit(input$other_bands %||% "", "[;\n]+")))
+    current <- current[nzchar(current)]
+    shiny::updateTextAreaInput(session, "other_bands",
+                               value = paste(unique(c(current, other_band_text(input$other_preset))),
+                                             collapse = "; "))
+  }, ignoreNULL = TRUE)
+
   shiny::observeEvent(input$reset, {
     shiny::updateTextInput(session, "carriers", value = pimcalc_defaults$carriers)
     shiny::updateTextInput(session, "bandwidth", value = pimcalc_defaults$bandwidth)
@@ -146,6 +213,8 @@ pimcalc_server <- function(input, output, session) {
     shiny::updateRadioButtons(session, "family", selected = pimcalc_defaults$family)
     shiny::updateTextAreaInput(session, "bands", value = pimcalc_defaults$bands)
     shiny::updateSelectizeInput(session, "preset", selected = character())
+    shiny::updateTextAreaInput(session, "other_bands", value = pimcalc_defaults$other_bands)
+    shiny::updateSelectizeInput(session, "other_preset", selected = character())
   })
 
   result <- shiny::reactive({
@@ -155,12 +224,13 @@ pimcalc_server <- function(input, output, session) {
       if (length(bandwidth) == 0) bandwidth <- 0
       if (length(input$orders) == 0) stop("Pick at least one order.", call. = FALSE)
       bands <- parse_bands(input$bands)
+      other <- parse_bands(input$other_bands)
       products <- pim_hits(
         pim_products(carriers, bandwidth, as.integer(input$orders), family = input$family),
-        bands
+        bands, other
       )
       list(ok = TRUE, carriers = carriers, bandwidth = bandwidth, bands = bands,
-           products = products)
+           other = other, products = products)
     }, error = function(e) list(ok = FALSE, message = conditionMessage(e)))
   })
 
@@ -184,22 +254,28 @@ pimcalc_server <- function(input, output, session) {
     r <- result()
     if (r$ok) sum(r$products$in_band) else "-"
   })
+  output$n_other <- shiny::renderText({
+    r <- result()
+    if (r$ok) sum(r$products$in_other) else "-"
+  })
   output$lowest_hit <- shiny::renderText({
     r <- result()
-    if (!r$ok || !any(r$products$in_band)) return("None")
-    paste0("IM", min(r$products$order[r$products$in_band]))
+    if (!r$ok) return("-")
+    hit <- r$products$in_band | r$products$in_other
+    if (!any(hit)) return("None")
+    paste0("IM", min(r$products$order[hit]))
   })
 
   output$plot <- plotly::renderPlotly({
     r <- result()
     shiny::req(r$ok, nrow(r$products) > 0)
-    pim_plot(r$products, r$carriers, r$bandwidth, r$bands)
+    pim_plot(r$products, r$carriers, r$bandwidth, r$bands, r$other)
   })
 
   output$table <- shiny::renderTable({
     r <- result()
     shiny::req(r$ok, nrow(r$products) > 0)
-    display_table(r$products)
+    display_table(r$products, other = nrow(r$other) > 0)
   }, striped = TRUE, hover = TRUE, spacing = "s", width = "100%", align = "l")
 
   output$export <- shiny::downloadHandler(
@@ -224,16 +300,22 @@ parse_numbers <- function(x) {
   num
 }
 
-display_table <- function(products) {
-  data.frame(
+display_table <- function(products, other = FALSE) {
+  out <- data.frame(
     Order = paste0("IM", products$order),
     Product = products$product,
     `Centre (MHz)` = format_mhz(products$centre_mhz),
     `Covers (MHz)` = ifelse(products$width_mhz > 0,
                             paste0(format_mhz(products$low_mhz), " to ", format_mhz(products$high_mhz)),
                             ""),
-    `In receive band` = ifelse(products$in_band, paste("Yes,", products$band), "No"),
+    `In own uplink` = ifelse(products$in_band, paste("Yes,", products$band), "No"),
     check.names = FALSE,
     stringsAsFactors = FALSE
   )
+  if (other) {
+    out$`In other receive band` <- ifelse(products$in_other, paste("Yes,", products$other_band), "No")
+  }
+  out
 }
+
+`%||%` <- function(a, b) if (is.null(a)) b else a

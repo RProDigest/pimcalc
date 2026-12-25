@@ -1,12 +1,13 @@
 Package: pimcalc
 Title: Passive Intermodulation Products and Receive Band Checks
-Version: 2.0.1
+Version: 2.1.0
 Authors@R:
     person("Mubanga", "Nsofu", , "RProDigest@protonmail.com", role = c("aut", "cre", "cph"))
 Description: A Shiny app and functions that list the passive
     intermodulation (PIM) products of two to four radio carriers, by order
     and with the spread caused by carrier bandwidth, and flag those that
-    fall in the uplink (receive) bands you want to protect. Includes a
+    fall in the uplink (receive) bands you want to protect, or in other
+    receivers at the same site such as GNSS. Includes a
     spectrum view, a product table and CSV export.
 License: GPL (>= 3)
 URL: https://github.com/RProDigest/pimcalc

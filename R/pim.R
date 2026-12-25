@@ -109,30 +109,39 @@ pim_label <- function(coef) {
 #' Read frequency bands typed as text
 #'
 #' @param x Text such as `"880-915; 1710-1785"`. Bands are separated by
-#'   semicolons, commas or new lines, and each is `low-high` in MHz.
-#' @return A data frame with columns `low_mhz`, `high_mhz` and `band`
-#'   (the band as text). An empty string gives a data frame with no rows.
+#'   semicolons, commas or new lines, and each is `low-high` in MHz. A band
+#'   can have a name in front, followed by a colon, as in
+#'   `"GNSS L1: 1559-1610"`.
+#' @return A data frame with columns `low_mhz`, `high_mhz`, `band` (the band
+#'   as text, such as `"880-915"`) and `name` (the name given, or the band
+#'   as text when there is none). An empty string gives a data frame with no
+#'   rows.
 #' @examples
 #' parse_bands("880-915; 1710-1785")
+#' parse_bands("GNSS L1: 1559-1610; Other operator: 890-900")
 #' @export
 parse_bands <- function(x) {
   empty <- data.frame(low_mhz = numeric(), high_mhz = numeric(), band = character(),
-                      stringsAsFactors = FALSE)
+                      name = character(), stringsAsFactors = FALSE)
   if (is.null(x) || length(x) == 0) return(empty)
   parts <- trimws(unlist(strsplit(paste(x, collapse = ";"), "[;,\n]+")))
   parts <- parts[nzchar(parts)]
   if (length(parts) == 0) return(empty)
   parts <- gsub("\u2013|\u2014", "-", parts)
-  ok <- grepl("^[0-9]+(\\.[0-9]+)?\\s*-\\s*[0-9]+(\\.[0-9]+)?$", parts)
+  pattern <- "^(?:(.*?)\\s*:\\s*)?([0-9]+(?:\\.[0-9]+)?)\\s*-\\s*([0-9]+(?:\\.[0-9]+)?)$"
+  ok <- grepl(pattern, parts, perl = TRUE)
   if (!all(ok)) {
-    stop("Write each band as low-high in MHz, for example 880-915. Could not read: ",
-         paste(parts[!ok], collapse = ", "), call. = FALSE)
+    stop("Write each band as low-high in MHz, for example 880-915 or GNSS L1: 1559-1610. ",
+         "Could not read: ", paste(parts[!ok], collapse = ", "), call. = FALSE)
   }
-  ends <- do.call(rbind, lapply(strsplit(parts, "\\s*-\\s*"), as.numeric))
-  low <- pmin(ends[, 1], ends[, 2])
-  high <- pmax(ends[, 1], ends[, 2])
-  data.frame(low_mhz = low, high_mhz = high,
-             band = paste0(format_mhz(low), "-", format_mhz(high)),
+  name <- trimws(sub(pattern, "\\1", parts, perl = TRUE))
+  a <- as.numeric(sub(pattern, "\\2", parts, perl = TRUE))
+  b <- as.numeric(sub(pattern, "\\3", parts, perl = TRUE))
+  low <- pmin(a, b)
+  high <- pmax(a, b)
+  band <- paste0(format_mhz(low), "-", format_mhz(high))
+  data.frame(low_mhz = low, high_mhz = high, band = band,
+             name = ifelse(nzchar(name), name, band),
              stringsAsFactors = FALSE)
 }
 
@@ -141,22 +150,68 @@ parse_bands <- function(x) {
 #' A product counts as a hit when any part of it (its centre plus or minus
 #' half its width) overlaps a band.
 #'
+#' The site's own uplink is the receiver that PIM usually hurts: the
+#' products come from the site's own downlink carriers and are far weaker
+#' than them, so they matter where a receiver listens for weak signals.
+#' Other receivers at the same site can be hit too, such as another
+#' operator's uplink or a GNSS timing receiver; pass those as `other`.
+#'
 #' @param products A data frame from [pim_products()].
-#' @param bands A data frame from [parse_bands()].
-#' @return `products` with two more columns: `in_band` (logical) and
-#'   `band` (the bands it overlaps, or `""`).
+#' @param bands A data frame from [parse_bands()]: the site's own receive
+#'   (uplink) bands.
+#' @param other Optional data frame from [parse_bands()]: other receive
+#'   bands at the same site.
+#' @return `products` with four more columns: `in_band` (logical) and `band`
+#'   (the own bands it overlaps, or `""`), and `in_other` (logical) and
+#'   `other_band` (the other bands it overlaps, by name, or `""`).
 #' @examples
 #' p <- pim_products(c(930, 955), bandwidth = 5)
 #' pim_hits(p, parse_bands("880-915"))
+#' # A 1800 and a 2100 carrier: 2f1 - f2 lands on GNSS L1
+#' pim_hits(pim_products(c(1842.5, 2110), bandwidth = 5),
+#'          parse_bands("1710-1785; 1920-1980"), other = gnss_bands()[1, ])
 #' @export
-pim_hits <- function(products, bands) {
-  hit_band <- vapply(seq_len(nrow(products)), function(i) {
-    over <- products$low_mhz[i] <= bands$high_mhz & products$high_mhz[i] >= bands$low_mhz
-    paste(bands$band[over], collapse = ", ")
-  }, character(1))
-  products$in_band <- nzchar(hit_band)
-  products$band <- hit_band
+pim_hits <- function(products, bands, other = NULL) {
+  overlap <- function(b, label) {
+    vapply(seq_len(nrow(products)), function(i) {
+      if (is.null(b) || nrow(b) == 0) return("")
+      over <- products$low_mhz[i] <= b$high_mhz & products$high_mhz[i] >= b$low_mhz
+      paste(label[over], collapse = ", ")
+    }, character(1))
+  }
+  own <- overlap(bands, bands$band)
+  oth <- if (is.null(other) || nrow(other) == 0) rep("", nrow(products)) else
+    overlap(other, ifelse(other$name == other$band, other$band,
+                          paste0(other$name, " (", other$band, ")")))
+  products$in_band <- nzchar(own)
+  products$band <- own
+  products$in_other <- nzchar(oth)
+  products$other_band <- oth
   products
+}
+
+#' GNSS receive bands
+#'
+#' The two radionavigation-satellite (RNSS) bands where GNSS receivers at a
+#' cell site usually listen, and the GPS L1 and L5 signal segments inside
+#' them, as given in the NTIA spectrum compendium (bands 1559-1610 MHz and
+#' 1164-1215 MHz). Use them as `other` bands in [pim_hits()] when the site
+#' has a GNSS timing or positioning receiver.
+#'
+#' @return A data frame with columns `low_mhz`, `high_mhz`, `band` and
+#'   `name`, like [parse_bands()].
+#' @examples
+#' gnss_bands()
+#' @export
+gnss_bands <- function() {
+  low <- c(1559, 1164, 1563.42, 1164.45)
+  high <- c(1610, 1215, 1587.42, 1188.45)
+  data.frame(
+    low_mhz = low, high_mhz = high,
+    band = paste0(format_mhz(low), "-", format_mhz(high)),
+    name = c("GNSS L1/E1/B1/G1", "GNSS L5/E5/B2", "GPS L1", "GPS L5"),
+    stringsAsFactors = FALSE
+  )
 }
 
 #' Common FDD bands

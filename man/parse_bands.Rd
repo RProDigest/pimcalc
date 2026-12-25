@@ -8,15 +8,20 @@ parse_bands(x)
 }
 \arguments{
 \item{x}{Text such as \code{"880-915; 1710-1785"}. Bands are separated by
-semicolons, commas or new lines, and each is \code{low-high} in MHz.}
+semicolons, commas or new lines, and each is \code{low-high} in MHz. A band
+can have a name in front, followed by a colon, as in
+\code{"GNSS L1: 1559-1610"}.}
 }
 \value{
-A data frame with columns \code{low_mhz}, \code{high_mhz} and \code{band}
-(the band as text). An empty string gives a data frame with no rows.
+A data frame with columns \code{low_mhz}, \code{high_mhz}, \code{band} (the band
+as text, such as \code{"880-915"}) and \code{name} (the name given, or the band
+as text when there is none). An empty string gives a data frame with no
+rows.
 }
 \description{
 Read frequency bands typed as text
 }
 \examples{
 parse_bands("880-915; 1710-1785")
+parse_bands("GNSS L1: 1559-1610; Other operator: 890-900")
 }

@@ -4,22 +4,37 @@
 \alias{pim_hits}
 \title{Mark the products that fall in receive bands}
 \usage{
-pim_hits(products, bands)
+pim_hits(products, bands, other = NULL)
 }
 \arguments{
 \item{products}{A data frame from \code{\link[=pim_products]{pim_products()}}.}
 
-\item{bands}{A data frame from \code{\link[=parse_bands]{parse_bands()}}.}
+\item{bands}{A data frame from \code{\link[=parse_bands]{parse_bands()}}: the site's own receive
+(uplink) bands.}
+
+\item{other}{Optional data frame from \code{\link[=parse_bands]{parse_bands()}}: other receive
+bands at the same site.}
 }
 \value{
-\code{products} with two more columns: \code{in_band} (logical) and
-\code{band} (the bands it overlaps, or \code{""}).
+\code{products} with four more columns: \code{in_band} (logical) and \code{band}
+(the own bands it overlaps, or \code{""}), and \code{in_other} (logical) and
+\code{other_band} (the other bands it overlaps, by name, or \code{""}).
 }
 \description{
 A product counts as a hit when any part of it (its centre plus or minus
 half its width) overlaps a band.
 }
+\details{
+The site's own uplink is the receiver that PIM usually hurts: the
+products come from the site's own downlink carriers and are far weaker
+than them, so they matter where a receiver listens for weak signals.
+Other receivers at the same site can be hit too, such as another
+operator's uplink or a GNSS timing receiver; pass those as \code{other}.
+}
 \examples{
 p <- pim_products(c(930, 955), bandwidth = 5)
 pim_hits(p, parse_bands("880-915"))
+# A 1800 and a 2100 carrier: 2f1 - f2 lands on GNSS L1
+pim_hits(pim_products(c(1842.5, 2110), bandwidth = 5),
+         parse_bands("1710-1785; 1920-1980"), other = gnss_bands()[1, ])
 }

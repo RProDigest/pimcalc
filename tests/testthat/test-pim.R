@@ -68,3 +68,32 @@ test_that("fdd_bands has consistent edges", {
   b <- fdd_bands()
   expect_true(all(b$ul_high > b$ul_low & b$dl_high > b$dl_low))
 })
+
+test_that("bands can carry names", {
+  b <- parse_bands("GNSS L1: 1559-1610; 890-900; Operator B: 1720 - 1740")
+  expect_equal(b$name, c("GNSS L1", "890-900", "Operator B"))
+  expect_equal(b$band, c("1559-1610", "890-900", "1720-1740"))
+  expect_equal(b$low_mhz, c(1559, 890, 1720))
+  expect_error(parse_bands("GNSS: L1"), "Could not read")
+})
+
+test_that("other receive bands are flagged apart from the own uplink", {
+  p <- pim_products(c(1842.5, 2110), bandwidth = 5, orders = 3)
+  h <- pim_hits(p, parse_bands("1710-1785"), parse_bands("GNSS L1: 1559-1610"))
+  i <- which(h$product == "2f1 - f2")
+  expect_equal(h$centre_mhz[i], 1575)
+  expect_true(h$in_other[i])
+  expect_false(h$in_band[i])
+  expect_equal(h$other_band[i], "GNSS L1 (1559-1610)")
+  h0 <- pim_hits(p, parse_bands("1710-1785"))
+  expect_false(any(h0$in_other))
+  expect_true(all(h0$other_band == ""))
+})
+
+test_that("GNSS presets match the RNSS bands", {
+  g <- gnss_bands()
+  expect_equal(g$band[1:2], c("1559-1610", "1164-1215"))
+  expect_true(all(g$low_mhz < g$high_mhz))
+  expect_true(1575.42 > g$low_mhz[3] && 1575.42 < g$high_mhz[3])
+  expect_true(1176.45 > g$low_mhz[4] && 1176.45 < g$high_mhz[4])
+})
