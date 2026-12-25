@@ -1,0 +1,12 @@
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+*.Rcheck/
+*.tar.gz
+rsconnect/
+.DS_Store
+Thumbs.db
+_site/
+site_app/
+node_modules/

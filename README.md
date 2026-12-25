@@ -1,0 +1,103 @@
+# pimcalc
+
+[![check](https://github.com/RProDigest/pimcalc/actions/workflows/check.yaml/badge.svg)](https://github.com/RProDigest/pimcalc/actions/workflows/check.yaml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE.md)
+
+pimcalc is an R package and Shiny app that lists the **passive intermodulation (PIM) products**
+of two to four radio carriers and tells you which ones land in the uplink (receive) bands you
+want to protect. It takes carrier bandwidth into account, so a product is checked across its
+whole width, not just at its centre.
+
+**Try it in your browser, with no R needed:** [open the PIM calculator][try]. The in-browser
+version runs entirely on your own machine (it uses webR); the first load downloads R for the
+browser, so it takes a little while.
+
+![The PIM calculator: two 5 MHz carriers at 930 and 955 MHz, with the IM3 and IM5 products that fall in the 880-915 MHz uplink band shown in red](man/figures/app.png)
+
+## What it does
+
+- Lists products of any order from 2 to 9, either the odd-order products near the carriers
+  (2f1 - f2, 3f1 - 2f2, ...) or every sum and difference.
+- Handles 2, 3 or 4 carriers, so three-carrier products such as f1 + f2 - f3 are included.
+- Spreads each product by the carrier bandwidths: a product with coefficients c covers about
+  |c1| B1 + |c2| B2 + ... around its centre.
+- Checks every product against the receive bands you type (for example `880-915; 1710-1785`), or
+  against the uplink of common FDD bands picked from a list (bands 1, 3, 5, 7, 8, 20 and 28).
+- Shows a spectrum view with one lane per order, a product table and a CSV export.
+
+## The maths
+
+A PIM product is a sum of whole multiples of the carrier frequencies,
+
+    f = c1 f1 + c2 f2 + ...      with order N = |c1| + |c2| + ...
+
+For two carriers the products near the carriers are:
+
+| Order | Products |
+|---|---|
+| IM3 | 2f1 - f2, 2f2 - f1 |
+| IM5 | 3f1 - 2f2, 3f2 - 2f1 |
+| IM7 | 4f1 - 3f2, 4f2 - 3f1 |
+| IM9 | 5f1 - 4f2, 5f2 - 4f1 |
+
+Their coefficients add up to one, which is why they sit close to the carriers and are the
+ones that usually fall in a nearby uplink band. The spectrum view shows order, not power:
+real PIM levels depend on the hardware and usually fall as the order rises.
+
+## Install the package
+
+```r
+# install.packages("remotes")
+remotes::install_github("RProDigest/pimcalc")
+
+library(pimcalc)
+run_app()                                    # the Shiny app
+
+p <- pim_products(c(930, 955), bandwidth = 5, orders = c(3, 5, 7))
+pim_hits(p, parse_bands("880-915"))          # which products fall in the uplink
+pim_products(c(1805, 1850, 1870), orders = 3) # three carriers
+fdd_bands()                                  # uplink and downlink edges of common bands
+```
+
+## Run without installing
+
+You need R 4.1 or later.
+
+- **Windows:** double-click `Start.bat`.
+- **RStudio:** open `pimcalc.Rproj` and run `source("run.R")`.
+- **Any terminal:** from this folder, run `Rscript run.R`.
+
+On first use `run.R` installs `shiny`, `bslib` and `plotly` into your user library if they are
+missing, which needs an internet connection once.
+
+## Functions
+
+| Function | What it does |
+|---|---|
+| `pim_products()` | Products of chosen orders for 2 to 4 carriers, with their spread |
+| `parse_bands()` | Reads bands typed as text, such as `"880-915; 1710-1785"` |
+| `pim_hits()` | Marks the products that overlap a band |
+| `pim_plot()` | The plotly spectrum view |
+| `fdd_bands()` | Uplink and downlink edges of common FDD bands |
+| `run_app()` | Starts the Shiny app |
+
+## Development
+
+```r
+devtools::test()      # unit and server tests
+devtools::check()     # R CMD check
+```
+
+`tools/build_app.R` bundles the package into one `app.R`; `tools/build_site.R` exports it with
+shinylive, and `tools/shinylive_url.js` prints the shinylive.io link used above.
+
+## Author
+
+Mubanga Nsofu ([mubangansofu.com](https://mubangansofu.com)). Bug reports and ideas are
+welcome in the [issues](https://github.com/RProDigest/pimcalc/issues).
+
+## Licence
+
+GPL (>= 3). See [LICENSE.md](LICENSE.md).
+
+[try]: https://shinylive.io/r/app/#code=NobwRAdghgtgpmAXGKAHVA6ASmANGAYwHsIAXOMpMAGwEsAjAJykYE8AKAZwAtaJWAlAB0IdJiw71OY4aIbM27VNSKlqgkSMYBXCAH00qAAQAeALRGAZroKlaJdhicCjIEUaM8+rRIh0QAQXQuXn5fL34g1CVaGAIoagI9bVp2AVwjVFj4xL1OOEYANwL0oycMWQBfTQgsuISkgBM4SyhtalJOUws6TlJ2dyN4xkZaAq6AXiMhMABOAGYABgzZgFZVmdxB+igIRoB3WkbSbiMpmY28QaJGZsZJoYGwec3psEuMmYB2GfTB1pgtHUZzeEDgLE2212jQeMwAHHDFmZZgBGS4iWQiOo5JIpbpWGx2BwuNwQDw7PZ6AjcIi0AhwLrmIyHE7sSyNRp6CkwtIZPpQTrhOCkABysAZAzJHiMUE4GGpLCgtgK7G5fylHlQsvIiyeACFoW8MtzPmAjE8MtB4KaBIgjABVAAyRqM7T0Kn2prMrzdvAA5twthrpSGXQARZ2vRrUd1ET1vb14IzRvT+7iyDwCDNGKRiXxav1wPJHOA7RiSkN2NRwEEzAAKAEkALJDBrtAU3SHBk5weAg3MMXxSPQ9+DsYr3exkqarDKoUYwCS1sAAYkWetWAGEAnqu6H9wfD+TZUXLCRSP3pIPEGeyFSiNRqHBbFOng2yAVXjNOKw+r2zCkX5gJwuycGY+SjJYvzqiGhx7HGI60NWy6Ni2OLtqQnZXMGlhAtQUD0E+IIAGIBI6ADKACiQYhpwJZlpeeaIHRzRlhWoaHMcpxTPMSw0aGEQ+Ig5AAB6kO+qDaP0MzDKM4xAZuLByYwViMHAACO2gUAQYxdOwTYABIAF7CEm2INHozStO0nQACSyWM9wwQJoRCdwcDUKgAAqcBiU8Xn7EQRiYVYRDaCpjRxnIEAANatiMjmcHycBasw5CNDmrBDEQMCLnKvz8bRrm+KJ4m1FJTzcpxJwKUpjk5tC1WnPpxmmXO2QWVZbQdJwtlVUcJzOUV3i+O5nk+X5MwAPJgkYhQJFpoUqQk1DxcpXQ3EYJA1qgBRrY5GAOvkRiLEtnh8H6RGYWC+VgEN0qCb41LPjF9BECJADijBhagEkVTMNx3JwQFTbc8lJtStL0g8srytwirKuWABMiCzPdR4Y0e+RPsqGVTOZuRdTZvWA+MGR8HQs1TF5WD2pR6OeMVfhQI09h6lJ12cOx+4zACQKsEBdbfY02i2MD2GHpDdIMiCBBPCK4IqT2+3jOaSOWCiRgWJYSMZPMGta0Y6u62UzgzMuYIQhLmOHjMASPp42gwF0hqs5YlgFNpDLm+cKCPgVgz7tjz7pSCBNNC03V2Xz6iB9KDOPcJvmkAEalQH90lgNy4umlgz5wLQxTmtoyh8DFLjZ8FQXPQQcUtSZe4203mQdYTkfE310JJUY337A8SMJ0zwcvkZcAZ0884MsKQEBBywXua6pexVtlgyg1eyvFL0P9tCVI0tLSVx83GMwDZtDKDW1O09RW2oESEAPL0-TKEqcA0tQdwoXScXZ9BhUPUzVmhRuahgIPhTgsIwCNDMJYJ8IkjB+jQGYJGjcg6AKiioFm7NSDXSeL5VANxSBAUoiJAhjALybnIgANU3uAyB9BSAQDMPOWIS4GFMM4DAAOwZhphEQEqe+2DcEzDUvkIhSYZh5zEbQ2U9DGFmDCmoPgcBwLPhII0Nh8jOG-CPkYbMmZ-6JxSFNKSklM7ziIIRXs3CQwDnoL4fCrBFH3moE7B+ICPC4QdlMUiFFqK6Lsb4eariixvREuwKsRFfZCyICLMWRgn5wEaK8YJi0piJ1KiY0gZinj6AsXEzoNjj4HlHJfN4LDFxsCKbYq89jECpNCe9CJSEolvHfGvNS9JC41m5CkhaZSMnJyyTkmY+heCFLuv-Yp0pSnLg0RAQsjBqnSkCfU-pXImmRLKTMR0cYGQXlJipPgHT87dPXsk620yQwNJBIMsSwz-o0D2X0VMSECrz17Ns4Cai9gSB0cGe6qzhiNA8QSR8eQCBqQoCCGmdMpk5lqU9FgnJ3IsxVDMciu1bA6C4ZM3RyhVDqHzCoNQrAHnmJJa8dytAAwXl9vMREqARLLPJIixAwK9BnlUCqROY1vLJ1BR4GYlElSnHwrNWgG1ZqHMOgaFSTUjCSo+Z4SeLMV7KvyaLUgABuHuSSGr3C2hOfCxgoB6q6UXbkGBUGhh2bsGWPA4xbTBowS0qhMh7MYHaNOq1UIJLgMUagXRmi7T2FtMkyt4a3H2CwGshptCcG0CtLKrQHaymVYcnukqGTWrALorMcdAVsuBaCoFyLUzgjuE8GJBTxaDxGsJAiT5yVPFIE2uA-yQxFqYiWgJxby2oqrTMAyTqkLMhuDFOt8LE7RF0R4ROfRvoLOrbIs5fByCMBgLEjCU5zSoVMgzIVYB4boAoF0fY7kI2BWdUYLdakVaGq1BA+e31tABjXk+uiRdUoXhOAKHMb8oDFC6FeWlsdLm2sgCQMwlNFZErXioIgx1NrEBGLE-VxAIBglsDcDIZrWbkKyptd6Rxs0ZUw222weHkywCgIWC58Kj3xCsRkTaOg+hZXgG21alslYL12OQLDUBDpeQXhAaDsGWBIU47QESMtlYOVVtCG1IYZJp3IF0ME+xzp+mgEGmUF5E3OxlGGt2Hs1IQG3kQVeF6Hw1lPh0c+T4Nqrx7LQFSlg1KaW0rpXNjG3gAHVL3hprNZj5x1xUwkVRGheJdKY-0NGF5WIE+x0XIOTC8zBs1dGVuJ7NKnpS80Q8tUzU8H5IWy8qzpBcJwZAvXSU4jq+6LxlF0Ahm04tlxfWFAMZiTMMbnW8Ro31T3kZWrdfN06mazp4YVsAARMjCy1YqnOjMG2LpIH6J4BBNYGwANRDCRlYI7B3yjvN5ptWzREIBO3oKrHbGQCAm3KFsCDqmUBhqQqthdpAl1bYBi687YAlUAB8dsg6MAdsHSMIenfKEYYim1SDXsU-cRAMxJu6IyXR3qbarGCqGHQ5ceOrrtvAjAZkZg2iYQK-Opmba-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-WDA401AeCKJ7l5I-WMgWCk17AFDllU3Bg00WB039Ct5M0s2XUuBc1xg80LUuAeTHQzCJiR3Zix3GljJfZWVMwWZ3Bp0u2Z16qJr0250JX51s1GYl0J22R8AemNBl1O0JhZHY013422Qej7LTWN0NrN2p0Cpt34jZ0M3BhM0ACEvd8hEO29uwHALNC1Q9+gaoLgakpA4UEA8s20nan1rZuouuTYrwgIt9J9g9hywAn9fNvUw93I5pWNRgUdEA1wM9BKdpFgkDRKfgZNBQdYJK6g6dIY7dG9-FfCXmPNl1lo3Nv9taLg6xlVccc1kDA9f9GQLN91LNz1Pc-pu11d0deN2SxpJONYJNTd8DjAXk7aKD0oaDDINkm9vCQkWDvduDxd+DWqu1RgRDmVccrMnAL8rAI4vDUjYs2Y-1i658HFRgsKN8NIlJ11fIWoOkCyy4q2j1bwKIiwiw6prwCQNK04bw1A-y4DLDQp+ChCi9fCkU+wogRALMBk0IvtICXiFA4oIIYZtJLgSZcAz9YAdQzCCdiYGQZ4m6Ao7A5Ev4GAYYiFcZpo8onAhQyyFG0+UTINDg4T7Js2AjndOduichTIedrNl9vNtajtx0c14yXMpDCd3Z7ACwywRgawqwQ5nlQ1npTwk5+4UkQIwxiA+wow5ARTwCiiaTQIcAlDcYup4oDwvivVccdtmYIgdtWIYVegEVhqMplTt9IkNTHgTNkqup7Q1A7A9zl9woN97AepBQdIcZgwP6idwUC4fc7ZcgfQXAv2SjdA-QIkpowAuAuq5pe20E2YQLHlLAnQwAEARk0Zrp5Cu1lpUoepVlJcIpnAAWLAgdCyXMsMvzBpBLv12YTNR9IoAQPzTsWYQttEmEtVMJ7QGU4mmWla4Wcammt24wdo2ZrZTLnAwAzz0AnLMAAg5pj2D4JqY5LoLKblK0XVCOMNmjgweppzNQijyjqjViVJtzSgCdDzNGbaGAnm4oICoMn8LZf4CTzY2ZX9Lq90Nay2+Mg941-8AABpuBkTWPXAIKG1EzcIuKQHoDANwEZLa3-fZJG0mym-dOG0QJIeaLYTGwdR7E7Wm7WrZE1Fm3YXIx9YLnE7qOkwm1W2W9I7PQhMmyZKaEvq8I2wKM26fWmFWzLvblchjvziGKG+0tVmctyLG1MCAeXW2afQA9CHOLKzMAAJoMiJGcGttqimgq2lNBExS7Nw3Q1+KGK-YXScABCcDEQCI3D7Mw2DAkm1BTVfU3M0mvj3WpUgjDN613XsDzC14ZBfB57TL7WAejKKxAQrTvJRpbqB0EBPt+L2v7VMgJvUgYALFsiwD8zZjuVMj0tOx-M9lvkMNShxRMhFWsgBWDBM1UdGz71GBxRENJ5VV8tPAfQzvCj7BwDQpHaGhJ40GeYaRaSWa+abx6vnuHNSisv8DsvdnkcuAg4Q5H1KcJSqwmAZXcsu3VX8tvmqRic+YyynwxF3YeppZnJXO3SPbSfdWoeR1QjBXAX4jEf6n-OpUssJU0fcCqgrUuATBTAohZUueMG00pT+dhcnAZDlz0c+cUDFV+dedGDb1TBs16ecczDcdFzbQPWufpMygOz3XEazS7QqSo7tU5DUD6sHP0xOdycJVsscspeqcmaSArWmCVX2vzpZeVErVdBmc1E1ijzfQ3oEJWfFBVf2cGuOdTnXA7VWWELgudlaTsCwzrWbWkXANM2+cXU7WBcZXMfNf7dAwqdqf8CndadMcQ561ENow9eeB9duuqxDcAbMjvw1g2cAbI78dkiCdhqzDTedUyf1fzdgNSi9zAsmrKAcD4FpM2sQCPd+ijAZREdygJujDhL4LQgYAo9HDM2RfnVmAQCIBI+xdZit65kpTr1xjkROx0tSDsD4+j2HdGAQ8hhM2Qe+y8a-A8uhjU-GBMiC-nEyhM+9z0-OzM+o-ctBduFHOdM1g70IckB0gyMu0eAi-C-8fGBnE9x08M-S9HCpc6eyNTAoL21xws-4gs-ACC8ZAZDDY1Wg-Euc+c3c0s9s+C1X3fMLmOiOit76G-bsMWCwzFA4bljW-qkABU2pdHwY1vTItvQf96NbRgjvI2LvVpkb+IKfcAwAefsjJ0rv0ou3iXtHkbXvnz19Ad7AfvAfccIVofco4fmE5YBEXMnvRgMf2pXnCjAowmzrY4jTg+UwWF+KP1IIhgyDLPGQKI7UMA7oBEHkDMefVbsskb8KlbHbIITU8KHo6-d1OfFgCqIxRs8Kg7O-R-BhNYB2p-5-WOV7tLt797EfKHVEhajDUoTTFgkU8oK0zNegHwADL68+43nc0Iq1eYXUpIunOOD-wdaD9mAY4TNPOw-CbVSg41AygjA3S8ghgmbK-uzxI6MtwOTcbfimxBAMt-mpQA-gQMoFyxSgl-cgWPyIFUDa2NsbRs-zvYPtDUDnWTtjXcb4hFEwAQ5NAKFKHJGSQpNfh21KAZ9nevAyiCX17hWgJQiiFwEyHr7uNTWEPFcEYEdDL9VoZqcfO7GELlNW+uGSzhViLgbpjMuEe4KQDtBywTYZgELlrCIboEq8OsGYNajfaL98Id2VaJ+3DK30jB9rI4PAiZD1YXSRgk3sQzk6NBwhFgQ0vEIL5EAWgCreIeaSL6LA1WiqZIUYPSEiRMhJgYvuiyxbAt5o6AZBvkHUgGAVAy6MIXtRtYAArR7rQHxBhDgATQkvh4GJqh8me+Q2gEAzjjWDMWnrOkglQpxy8XBY7RXrelNBQQkwtAbuuaCaEVUXBGveKuaAGFFDKqmQJ+k8FSbBQCgKrWYdYIV6Lt+eEpWVkzW2FddBaldc2BcJmCoskw1giOlOUeyGVYyIXUoX+DlbqsRyQxL5G8FfbnNBqI9YFtE1fD3N+evYO+FlCZCllEBLrGgUwMIEed6BGQRgXYWYEYjcB3ILATGRwEkD2BT-RnC-24Hv8wejzBKpAMfDvNzu-qZKn5xhFy9veXzWvnCNIAaApQGLe0qCy5i6Bzqi6GFkhFdJ-D4Ww5TVl8m1RA5gA2qLYCIBRZotAWZQzFoSxxZ4so0crVVvF0Krl8-OQLKvnqhr630uRPIzUGqKT6Jp6A0zIQNoCRiLAUQ8wEHEIHtGOiUQSeICIcKNHXAqOFgFHilDeYzAAAesACRCzAUWAwN0UIAwDhjkQKLAQAAH4YxQgTgNH29Axj0x8YyMXtmjFui4xEYxMUmNsgytCW4A9gIfXpEF1Hu+nJ4AFmWY1h2C9BQ0Omg9BmA0wt+Wwmk02i+RYAF8IwAiAjFohDoArD+Oz3dSsFpWDZS0X8KBbABt6l1HIcQEBFasgIpQarrV0NYNcPAZNYFn-2q6ADgBGQGHlUOhalxn4ZQ00KmPTGZi3R6Y95O51I7AMPQHld+hjU9KIs3COQvcV+KRhDCpQnYxMouGx6fi5+P4sCUbAAkeAkRTrJAW2VRE4iEkcYLETSm4CH87iaEtgUFTxh7CxhvbRNh20SpxhSgDwpMARObaFkSRvXUYJwNf5t8qRoInwdNUhE2sFqL1GEPa3GQj18QFQ2Hn+RqFJUfm3NUuo0K-YOAlhlwo1HtETKD1EJCrIoU9S7i2RsRovAdmhKrYKSze5yXqIhJIayts4-pYQROGXEatRyXyG0JHU+HYCVQPwwFoPRXZhomQuLfFtxLVD2T02BIpkG5OUy8iE6WgkQEqX6rawbW9rWCUPzbJxwCRgHefkYGA5GBZwRgL4BkDhAZBHRaUuEPdGUGywngSMGxnlQkRgAUQiIAqaaDhCrBSpbwJGAADZbGQEWYHVMKklTzQlEe0G1DeBfBbGRgAIHWC8jLIMyTqGKbMHSluEvgNjFKUjCTxpSKpwzIcSlPmAmxOp8we6L6DQk5SUQswREHPy+DlSUpSeWYNNM6krA0QKU6qYtKTyZT-4KYV8YBzynjS3CiIRKXCGqkHSjYZ04ZsNMSlfBUQoHVYJdIUYFk1pt0lEEdIelbTBxswKaW9IakrBapE02KYiGWmXtaJ5IrgW-1B4vsApEACiTv0CG0kYRDlPicg0lFQiHAhQVoU1yZ6FBDYr6PYOOG5bFCUQKiNGEtATbM0dCIKcmXyCnxkAQCdIUHq3guE2ingiwPbKWMKk9t42AoTcOOB7EZM6UzFKMDSgbo8RgG-1aMkZXLB2SIAdtUhiSmtbiTb67E+whxL346TQhCXZkVFwODAU2eLg39hF2iC0M9uAVGuotxJrLcOyXZU+ochfH2pgWcsGYIpE073AZWYwl+q8G25MNhg+IcKfBJATiovkwc9aDaj8EeQw4+w3mLpRqEJBf8rs-+IXzurkd-4N0+wobF-Zn9dYccTsUXJDldADsFch-sGBijADlwycxyDag4Goz6Jj7DGVKHRbCxY5A-OCS6zjiJyM54csAN6zMi+s7g90NOatCDbpsQ22fG-t9XTZSCU2JcwabuzFhtt9gVbf+DXN3l2RsR-8FuWGnnYlt8gLbPeY5JAG64yQZqadpamUyFSskLEGsC-PiKSVx2D0MkTezRkMS+5JzKUGjyzpAC6ZwwOcMLGzBpkERFgTDn5zTKJyTx-slwBYCbxgLucycUYcmTjgzATA9AE4kmBQX6DTQhxYhUQsYAkL-4OMlNuwDTJ59SJZoWwjagXals0ynYohigpQl4T8FYAahbQtZl9siJvC-YCwu7bkSpZhEhhVwrQmSK2FkBPNHdExmNdzQRdfYLfP5pyNHuaZUqMADTIXyMoaXN4O3M-BgAih0DTObNn0XJxDFtkYxTEKDlvkZgarDmou20X-1z6q7fhfEyeBCL72j4BwmSB9aeToQLCh+qAv4FSgVxYUa5okKeDmKlkZoX2GuA3Dbhdw78qSJ-PNQ1Yf5MIH2G8BXBwgAgkMgINVMVo8wp5T8vJTOzfnLgVwm4M6XCCRhwgH6Ri1uTKW4GMLHFx4-1IGgeDKDFqD4eJbtVxpKNdg69bYm2TljiLHeKkrCTpP3mHzll2I4BlqHAW3ooA4SMzFwC1BI8jA0fE6BgEWCJSxmTDHgGgBljUdp+HAaoe6AoDCTi6vpMSUELpKPdzq3I3aMuE6TiIMgIkbosuGZRJhWAQK32FqHK6K0RIp0JSZ6RWUdsFJAKzWHCphCLKAwmkwYRkFYCwqTo2KlFW4Q+peJEgoykMm8FBI7B2AG01KdXmGZJ5hmiwDADY3amwYQQ51KxplTQWsA9ovsfwXGAfqgMPAwrG5T0DuUCTHlt9TRdbPGUI9DZHyqSedXgRTBpVCKlNlpIbnKTsRCklwJXOxUghYpgKloMCteBgqjVEK65Sko+qsBdgkMMlTMDeg4IcouFGkP7V7ig8MgpUCeeQCeBYAQVHE3qNyG1VErzwbKiGlwHUplIUQsUuJXatXDNK2lbSmZiA1xpC9oGSDISJA3dAcBswhXdgHFGORPhBlvS4xbAODCNB-RyYBxU4rl4xQHeyYTPvIO6GbDnlWi8tcaLBBiQSGHldNb4Hnzkk-Q8AUQkoEd4D8QQ5agFSCAAB+mZIwHJkvlGBJ1aYPVVMEnWsBsVZNKdWupHaC5WVUwc6jGtlijLwo8rO3uaRyFWNPR1Eq5IYz+bYygovsTgC3NQDOq4wT4QsPOrq4niNqZNFHj9BBBxdgwqazID2v4Qcgk2LAXMr5VQAjq20Y62tbOqnV59l1C6tdez0ibpcPVuCldaVGwnTIb1tEs8MTmTivA31P619MYAw3brpklSSDaGshYHq7qR6+4MAFPU5C6Io8EEK9J-AwA3oi8lxsohJ5gQaqFAKpY2Sbi7rwakLKxibAY3DkxlLGmKGesp47jgNhKISI4kUQgJoNccESDsqVR7qw1WyZcMRC8zicCAWUaNsHRmU5TJlEAYACiEyHWKQBtm4AP+MwKbKr1IYUbg+GUQCz-41qkSPpsk39AjNvsV4HYFrjBIHgDy3OcukTkyNMFHq7+J6r3X+zcNqDazYBzMCMrqpX6q2fFowUnL2OGQbzRJs-VWBZMSSZgAsjKT6N7oVy3aNFpPTbsTMwrAUFOCGXcpD4wYUjfOvOo3ARCbae+MuBApJglVeKowFlCmDZamV-04MJUjeLOMvlIIJYPdHw0Ly6N-QRxrpmXBPhLA4iYkljMEhRAYgXFZIKkAwGEVuSJQEQGAEqDmkgAA
