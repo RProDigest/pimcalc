@@ -55,6 +55,7 @@ pimcalc_ui <- function() {
         shiny::actionButton("reset", "Reset", class = "btn-outline-secondary btn-sm")
       )
     ),
+    browser_download_fix(),
     shiny::uiOutput("problem"),
     bslib::layout_columns(
       fill = FALSE,

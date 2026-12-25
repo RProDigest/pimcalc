@@ -1,3 +1,9 @@
+# pimcalc 2.0.1
+
+- The web version now saves the CSV export reliably. Some browsers sent the download
+  link to the web server instead of the app running in the page and saved an error page
+  ("download.xml"); downloads are now fetched inside the page and saved under the right name.
+
 # pimcalc 2.0.0
 
 - Rewritten as an R package with tests, a modern bslib interface, and an in-browser
